@@ -9,7 +9,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ## [Unreleased]
 
 ### Added
+- 🧪 **Windows: a new battery widget**, on by default, on the taskbar of every screen. It replaces the experimental widget of 1.3.0. Drag it along the taskbar or out of it to leave it floating on the desktop, or pick one of its places in the new **Widget** section, which shows every change live: five styles (a mouse full of cheese, mouse, battery, ring or only the number), size, and its own background and text colors, whatever the color of the taskbar. Left click opens Cheddar; right click opens the tray menu. On a full taskbar it takes less room instead of disappearing, and it hides while a game or video is full screen on that screen.
+- 🧪 Windows: **color palettes** for the app (Slate, Grape, Forest, Butter and Sky) and an **Animations** setting (automatic, always on or off).
 - `make release-local`: plan B to build, verify and publish the macOS files of a release from a Mac when GitHub has no macOS runner available. CI workflows can be run by hand and have a 30-minute limit.
+
+### Changed
+- 🧪 Windows: Cheddar has its own colors and no longer follows the light or dark mode of Windows. The window has smoother transitions, and Preferences is organized in tabs.
+- 🧪 Windows: new app icon, a mouse full of cheese. The tray icon and the icon of the window fill according to the battery, instead of showing a squeezed number or a badge; the number in the tray icon is now optional (*Preferences → Window and icon*) and starts off.
+- 🧪 Windows: the installer has three screens (options, progress and done) with Cheddar's design; while it installs, the mouse fills with cheese. The license page is gone; the license is still installed with the app.
+
+### Fixed
+- 🧪 Windows: the widget flickered or disappeared for a moment when the taskbar came to the front, or when Start, Search or the notification center opened.
 
 ## [1.4.0] - 2026-12-11
 
