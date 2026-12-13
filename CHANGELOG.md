@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 - 🧪 Windows: the widget flickered or disappeared for a moment when the taskbar came to the front, or when Start, Search or the notification center opened.
+- 🧪 Windows: the taskbar button showed an old icon after an update and never showed the battery. If Cheddar is pinned from its shortcut, its button keeps the shortcut icon.
 
 ## [1.4.0] - 2026-12-11
 
