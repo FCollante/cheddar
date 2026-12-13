@@ -71,6 +71,7 @@ internal sealed partial class MainForm : Form
     {
         base.OnHandleCreated(e);
         Dwm.Apply(Handle, _theme);
+        WindowIdentity.Apply(Handle);
         Shell.AllowShellMessage(Handle, TaskbarButton.ButtonCreatedMessage);
     }
 

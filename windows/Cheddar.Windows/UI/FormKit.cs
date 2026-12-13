@@ -1,3 +1,5 @@
+using Cheddar.Windows.Taskbar;
+
 namespace Cheddar.Windows.UI;
 
 /// <summary>Pequeñas utilidades para armar ventanas por código, con escalado DPI correcto.</summary>
@@ -20,7 +22,11 @@ internal static class FormKit
         var theme = Theme.Current();
         form.BackColor = theme.Background;
         form.ForeColor = theme.Text;
-        form.HandleCreated += (_, _) => Dwm.Apply(form.Handle, theme);
+        form.HandleCreated += (_, _) =>
+        {
+            Dwm.Apply(form.Handle, theme);
+            WindowIdentity.Apply(form.Handle);
+        };
         try
         {
             using var stream = typeof(FormKit).Assembly.GetManifestResourceStream("Cheddar.ico");
