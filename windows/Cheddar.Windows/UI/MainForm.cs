@@ -671,14 +671,13 @@ internal sealed partial class MainForm : Form
         var interval = MakeCombo(AppSettings.RefreshOptions.Select(IntervalText),
             Math.Max(0, Array.IndexOf(AppSettings.RefreshOptions, s.RefreshSeconds)), 120,
             i => Change(() => s.RefreshSeconds = AppSettings.RefreshOptions[i]));
-        var launchLanguage = s.Language;
         var restartRow = new SettingRow(_theme, L.T("Restart Cheddar to apply the new language."), null,
-            MakeButton(L.T("Restart Cheddar"), Program.Restart, primary: true)) { Visible = false };
+            MakeButton(L.T("Restart Cheddar"), Program.Restart, primary: true)) { Visible = s.Language != L.Applied };
         var language = MakeCombo(L.Languages.Select(l => L.LanguageName(l.Code)),
             Math.Max(0, Array.FindIndex(L.Languages, l => l.Code == s.Language)), 200, i => Change(() =>
             {
                 s.Language = L.Languages[i].Code;
-                restartRow.Visible = s.Language != launchLanguage;
+                restartRow.Visible = s.Language != L.Applied;
                 restartRow.Parent?.PerformLayout();
             }));
         var startup = MakeToggle(SafeStartupEnabled(), v =>

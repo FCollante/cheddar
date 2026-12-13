@@ -615,7 +615,7 @@ internal sealed class DeviceCard : Control, IFlexHeight
         var threshold = _threshold();
         var level = v.Percent is { } p ? _theme.BatteryColor(p, threshold, v.Charging == true) : _theme.Muted;
 
-        // Picture: Cheddar's mouse with its cheese, or a keyboard.
+        // Picture: Cheddar's mouse with its cheese, a keyboard, or a generic device.
         var picture = new Rectangle(pad, pad, this.S(44), this.S(44));
         using (var soft = new SolidBrush(_theme.Input))
         using (var tile = Px.Rounded(picture, this.Sf(11))) g.FillPath(soft, tile);
@@ -626,7 +626,7 @@ internal sealed class DeviceCard : Control, IFlexHeight
         else
         {
             using var glyph = Theme.Icons(16f);
-            TextRenderer.DrawText(g, Theme.GlyphKeyboard, glyph, picture, _theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, v.Kind == DeviceKind.Keyboard ? Theme.GlyphKeyboard : Theme.GlyphDevice, glyph, picture, _theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
 
         const TextFormatFlags oneLine = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;

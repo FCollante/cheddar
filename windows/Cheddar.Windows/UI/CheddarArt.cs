@@ -37,7 +37,7 @@ internal static class CheddarArt
     /// <param name="bounds">Square area of the icon.</param>
     /// <param name="fill">Cheese level 0…1.</param>
     /// <param name="holeScale">Scale 0…1 (may overshoot) of each hole, for the splash.</param>
-    /// <param name="low">Low battery: what is left is red.</param>
+    /// <param name="low">Low battery: what is left is red, and at 0 % a sliver still shows (without a reading it is empty).</param>
     /// <param name="dim">Last known level of a sleeping mouse: duller cheese.</param>
     public static void Draw(Graphics g, RectangleF bounds, float fill, Func<int, float> holeScale, bool low = false, bool dim = false)
     {
@@ -58,7 +58,7 @@ internal static class CheddarArt
 
         var inside = g.Save();
         g.SetClip(body, CombineMode.Intersect);
-        if (fill > 0)
+        if (fill > 0 || low)
         {
             // The level stays horizontal, like a liquid, although the mouse is tilted.
             // Never thinner than a sliver that can be seen.

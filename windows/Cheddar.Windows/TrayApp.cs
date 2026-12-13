@@ -97,6 +97,7 @@ public sealed class TrayApp : ApplicationContext
             _settings.TaskbarWidgetPosition = (int)spot.Position;
             _settings.WidgetX = spot.X;
             _settings.WidgetY = spot.Y;
+            _settings.WidgetScreen = spot.Screen;
             _settings.Save();
             RenderBadges();
             _main?.WidgetMoved();
@@ -272,7 +273,9 @@ public sealed class TrayApp : ApplicationContext
     /// <summary>Opens the tray icon's menu at the cursor (right-click on a taskbar badge).</summary>
     private void ShowTrayMenu()
     {
-        // NotifyIcon's own method makes the menu close properly when clicking elsewhere, even with the icon hidden.
+        // The menu only closes when clicking elsewhere if a window of Cheddar is in front. NotifyIcon's own method does
+        // it, but its window doesn't exist until the icon is shown for the first time: this one always does.
+        NativeMethods.SetForegroundWindow(_deviceWindow.Handle);
         var method = typeof(NotifyIcon).GetMethod("ShowContextMenu",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         if (method is not null) method.Invoke(_tray, null);

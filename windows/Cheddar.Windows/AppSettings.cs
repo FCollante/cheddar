@@ -31,6 +31,8 @@ public sealed class AppSettings
     /// <summary>Last dragged position, 0…1 along the taskbar (X) or of the screen (X, Y).</summary>
     public double WidgetX { get; set; }
     public double WidgetY { get; set; }
+    /// <summary>Screen where the floating widget was dropped (<c>\\.\DISPLAY2</c>); empty = the main one.</summary>
+    public string WidgetScreen { get; set; } = "";
     /// <summary>The widget can't be dragged.</summary>
     public bool WidgetLocked { get; set; }
     /// <summary>Color palette of Cheddar's windows; it doesn't follow the Windows theme. Empty = the default one.</summary>
@@ -83,7 +85,7 @@ public sealed class AppSettings
         ParseColor(WidgetBackColor) ?? Taskbar.WidgetRenderer.DefaultBack, Math.Clamp(TaskbarBadgeSize, 80, 140) / 100f);
 
     internal Taskbar.WidgetSpot WidgetSpot() =>
-        new(Cheddar.Core.Display.WidgetPlacement.Parse(TaskbarWidgetPosition), WidgetX, WidgetY, WidgetLocked);
+        new(Cheddar.Core.Display.WidgetPlacement.Parse(TaskbarWidgetPosition), WidgetX, WidgetY, WidgetLocked, WidgetScreen ?? "");
 
     /// <summary>Back to the default look and place of the widget (it stays on or off).</summary>
     public void ResetWidget()
@@ -99,6 +101,7 @@ public sealed class AppSettings
         WidgetBackground = defaults.WidgetBackground;
         WidgetBackColor = defaults.WidgetBackColor;
         WidgetLocked = defaults.WidgetLocked;
+        WidgetScreen = defaults.WidgetScreen;
     }
 
     /// <summary>A <c>#RRGGBB</c> setting, or <c>null</c> when empty or invalid.</summary>

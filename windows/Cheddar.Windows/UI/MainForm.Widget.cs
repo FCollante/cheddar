@@ -87,6 +87,7 @@ internal sealed partial class MainForm
             s.TaskbarWidgetPosition = (int)spot.Position;
             s.WidgetX = spot.X;
             s.WidgetY = spot.Y;
+            s.WidgetScreen = spot.Screen;
         }));
         _spotRow = new SettingRow(_theme, L.T("Click a place, or drag the widget itself wherever you like."), PositionPicker.NameOf(_picker.Spot.Position), null);
         page.Controls.Add(NewCard(
@@ -145,14 +146,20 @@ internal sealed partial class MainForm
     {
         var row = new WrapRow(_theme.Card) { Gap = 4 };
         var custom = current.Length > 0 && colors.All(c => !c.Hex.Equals(current, StringComparison.OrdinalIgnoreCase));
+        var more = new ColorDot(_theme, custom ? AppSettings.ParseColor(current) : null, L.T("Choose any color…"), custom, _theme.Card, more: true) { AutoCheck = false };
         foreach (var (hex, name) in colors)
         {
             var chosen = !custom && hex.Equals(current, StringComparison.OrdinalIgnoreCase);
             var dot = new ColorDot(_theme, hex.Length == 0 ? automatic : AppSettings.ParseColor(hex), L.T(name), chosen, _theme.Card);
-            dot.CheckedChanged += (_, _) => { if (dot.Checked) ChangeWidget(() => apply(hex)); };
+            dot.CheckedChanged += (_, _) =>
+            {
+                if (!dot.Checked) return;
+                // WinForms only unchecks the siblings with AutoCheck.
+                more.Checked = false;
+                ChangeWidget(() => apply(hex));
+            };
             row.Controls.Add(dot);
         }
-        var more = new ColorDot(_theme, custom ? AppSettings.ParseColor(current) : null, L.T("Choose any color…"), custom, _theme.Card, more: true) { AutoCheck = false };
         more.Click += (_, _) =>
         {
             using var dialog = new ColorDialog { FullOpen = true, Color = AppSettings.ParseColor(current) ?? automatic ?? Color.White };

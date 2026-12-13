@@ -348,6 +348,7 @@ internal sealed class Dropdown : Control
     private int _selected;
     private readonly Motion _hover;
     private long _closed;
+    private ContextMenuStrip? _menu;
 
     public Dropdown(Theme theme, IEnumerable<string> items, int selected, int width, Action<int> onChange)
     {
@@ -394,10 +395,25 @@ internal sealed class Dropdown : Control
         menu.Closed += (_, _) =>
         {
             _closed = Environment.TickCount64;
+            // Already null when the page was rebuilt with the list open: Dispose takes care of the menu then.
+            if (_menu != menu) return;
+            _menu = null;
             BeginInvoke(menu.Dispose);
         };
+        _menu = menu;
         menu.Show(this, new Point(0, Height + this.S(3)));
         if (_items.Length > 0) menu.Items[_selected].Select();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && _menu is { } menu)
+        {
+            _menu = null;
+            menu.Close();
+            menu.Dispose();
+        }
+        base.Dispose(disposing);
     }
 
     protected override void OnMouseEnter(EventArgs e) { _hover.To(1); base.OnMouseEnter(e); }

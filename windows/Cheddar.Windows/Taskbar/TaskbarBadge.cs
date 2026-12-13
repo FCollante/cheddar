@@ -84,6 +84,7 @@ internal sealed class TaskbarBadges : IDisposable
             _darkRead = DateTime.UtcNow;
             _dark = Shell.IsTaskbarDark();
         }
+        var guest = GuestScreen(bars.Select(b => b.Handle));
         foreach (var (handle, primary) in bars)
         {
             if (!_badges.TryGetValue(handle, out var badge))
@@ -93,8 +94,20 @@ internal sealed class TaskbarBadges : IDisposable
                 badge.Dropped += OnDropped;
                 _badges[handle] = badge;
             }
-            badge.Place(_content!.Value, _tooltip, _dark, _spot);
+            badge.Place(_content!.Value, _tooltip, _dark, _spot, primary ? guest : null);
         }
+    }
+
+    /// <summary>
+    /// The screen where the widget was dropped, when it has no widget of its own ("On every screen" is off, or Windows
+    /// shows no taskbar there): the main one goes to it. <c>null</c> = every widget stays on its screen.
+    /// </summary>
+    private Screen? GuestScreen(IEnumerable<IntPtr> bars)
+    {
+        if (_spot.Position != WidgetPosition.FreeOnScreen || _spot.Screen.Length == 0) return null;
+        // Unplugged: back to the main screen until it returns.
+        var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == _spot.Screen);
+        return screen is null || bars.Any(b => Screen.FromHandle(b).DeviceName == screen.DeviceName) ? null : screen;
     }
 
     /// <summary>Over a taskbar it stays on the taskbar; anywhere else it floats there.</summary>
@@ -107,8 +120,9 @@ internal sealed class TaskbarBadges : IDisposable
             Moved?.Invoke(_spot with { Position = WidgetPosition.FreeOnTaskbar, X = bar.Width >= bar.Height ? along : across });
             return;
         }
-        var (x, y) = WidgetPlacement.Fractions(Screen.FromPoint(cursor).WorkingArea, bounds);
-        Moved?.Invoke(_spot with { Position = WidgetPosition.FreeOnScreen, X = x, Y = y });
+        var screen = Screen.FromPoint(cursor);
+        var (x, y) = WidgetPlacement.Fractions(screen.WorkingArea, bounds);
+        Moved?.Invoke(_spot with { Position = WidgetPosition.FreeOnScreen, X = x, Y = y, Screen = screen.DeviceName });
     }
 
     public void Dispose()
@@ -129,7 +143,8 @@ internal sealed class TaskbarBadges : IDisposable
 /// <param name="X">Dragged position, 0…1 along the taskbar or of the screen's width.</param>
 /// <param name="Y">Dragged position, 0…1 of the screen's height.</param>
 /// <param name="Locked">It can't be dragged.</param>
-internal readonly record struct WidgetSpot(WidgetPosition Position, double X, double Y, bool Locked);
+/// <param name="Screen">Device name of the screen where it was dropped, only for <see cref="WidgetPosition.FreeOnScreen"/>.</param>
+internal readonly record struct WidgetSpot(WidgetPosition Position, double X, double Y, bool Locked, string Screen);
 
 /// <summary>
 /// The widget of one screen: a transparent window (layered, per-pixel alpha), always on top, that never takes focus
@@ -165,6 +180,9 @@ internal sealed class TaskbarBadge : Form
     private Rectangle _target;
     private float _scale = 1;
     private WidgetSpot _spot;
+    /// <summary>Another screen where it floats; <c>null</c> = the one of its taskbar.</summary>
+    private Screen? _guest;
+    private bool _horizontal = true;
     private Point? _pressed;
     private Point _grip;
     private bool _dragging;
@@ -198,8 +216,9 @@ internal sealed class TaskbarBadge : Form
         Text = primary ? "CheddarTaskbarWidget" : "CheddarTaskbarWidget2"; // CI looks for the first one by name.
     }
 
-    public void Place(WidgetContent content, string tooltip, bool dark, WidgetSpot spot)
+    public void Place(WidgetContent content, string tooltip, bool dark, WidgetSpot spot, Screen? guest)
     {
+        _guest = guest;
         if (!Equals(content, _content) || dark != _dark)
         {
             _content = content;
@@ -402,10 +421,11 @@ internal sealed class TaskbarBadge : Form
     {
         if (!IsWindow(_bar) || !IsWindowVisible(_bar) || !GetWindowRect(_bar, out var b)) return null;
         var barRect = Rectangle.FromLTRB(b.Left, b.Top, b.Right, b.Bottom);
-        var screen = Screen.FromHandle(_bar).Bounds;
-        if (CoveredByFullScreen(_bar, screen)) return null;
+        var home = _guest ?? Screen.FromHandle(_bar);
+        var screen = home.Bounds;
+        if (_guest is null ? CoveredByFullScreen(_bar, screen) : ForegroundFullScreen(screen)) return null;
 
-        var scale = GetDpiForWindow(_bar) / 96f;
+        var scale = (_guest is null ? GetDpiForWindow(_bar) : DpiOf(screen)) / 96f;
         if (scale <= 0) scale = 1;
         if (scale != _scale)
         {
@@ -414,11 +434,11 @@ internal sealed class TaskbarBadge : Form
         }
         _shown = Floating ? content : _shown;
         if (Floating)
-            return WidgetPlacement.Floating(Screen.FromHandle(_bar).WorkingArea, WidgetRenderer.Floating(content, scale), _spot.Position,
+            return WidgetPlacement.Floating(home.WorkingArea, WidgetRenderer.Floating(content, scale), _spot.Position,
                 (int)Math.Round(FloatingMargin * scale), _spot.X, _spot.Y);
 
         var visible = Rectangle.Intersect(barRect, screen);
-        var horizontal = barRect.Width >= barRect.Height;
+        var horizontal = _horizontal = barRect.Width >= barRect.Height;
         // Auto-hidden (or sliding) taskbar: only show the badge while the taskbar is fully on screen.
         if (horizontal ? visible.Height < barRect.Height - 1 : visible.Width < barRect.Width - 1) return null;
 
@@ -523,6 +543,26 @@ internal sealed class TaskbarBadge : Form
         return false;
     }
 
+    /// <summary>
+    /// The same on a screen without a widget of its own, where there may be no taskbar to compare with: the active
+    /// window fills it. A maximized window isn't full screen, although it covers a screen without a taskbar.
+    /// </summary>
+    private static bool ForegroundFullScreen(Rectangle screen)
+    {
+        var h = GetForegroundWindow();
+        if (h == IntPtr.Zero || IsZoomed(h) || !GetWindowRect(h, out var r)) return false;
+        GetWindowThreadProcessId(h, out var pid);
+        GetWindowThreadProcessId(GetShellWindow(), out var explorer);
+        return pid != (uint)Environment.ProcessId && pid != explorer && !IsShellPanel(pid)
+            && r.Left <= screen.Left && r.Top <= screen.Top && r.Right >= screen.Right && r.Bottom >= screen.Bottom;
+    }
+
+    private static uint DpiOf(Rectangle screen)
+    {
+        var center = new POINT(screen.Left + screen.Width / 2, screen.Top + screen.Height / 2);
+        return GetDpiForMonitor(MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, out var dpi, out _) == 0 ? dpi : 96;
+    }
+
     /// <summary>Start, Search and the notification panels use full-screen windows but leave the taskbar in sight.</summary>
     private static bool IsShellPanel(uint pid)
     {
@@ -550,7 +590,7 @@ internal sealed class TaskbarBadge : Form
 
     private void Draw(Rectangle bounds, bool floating, float alpha)
     {
-        using var bitmap = WidgetRenderer.Render(bounds.Size, _dragging ? _content : _shown, _dark, _scale, _dragging ? 0 : _hover.Value, floating);
+        using var bitmap = WidgetRenderer.Render(bounds.Size, _dragging ? _content : _shown, _dark, _scale, _dragging ? 0 : _hover.Value, floating, _horizontal);
         // Bounds first: WinForms doesn't notice when UpdateLayeredWindow is the one that moves the window.
         if (Bounds != bounds) Bounds = bounds;
         Present(bitmap, bounds, alpha);
@@ -599,6 +639,8 @@ internal sealed class TaskbarBadge : Form
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TRANSPARENT = 0x00000020;
     private const int DWMWA_CLOAKED = 14;
+    private const uint MONITOR_DEFAULTTONEAREST = 2;
+    private const int MDT_EFFECTIVE_DPI = 0;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT { public int Left, Top, Right, Bottom; }
@@ -644,6 +686,21 @@ internal sealed class TaskbarBadge : Form
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(POINT point, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetShellWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool IsZoomed(IntPtr hwnd);
 
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);

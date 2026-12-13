@@ -35,7 +35,10 @@ internal static class WidgetRenderer
     /// <summary>Perceived brightness below the middle: light text reads better on it.</summary>
     public static bool IsDark(Color c) => 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B < 140;
 
-    private readonly record struct Metrics(float FontPx, float Icon, float Bolt, float Pad, float Gap);
+    private readonly record struct Metrics(float FontPx, float Icon, float Bolt, float Pad, float Gap)
+    {
+        public Metrics Times(float k) => new(FontPx * k, Icon * k, Bolt * k, Pad, Gap * k);
+    }
 
     /// <param name="thickness">Height of the taskbar (or of the floating widget's reference bar) in physical pixels.</param>
     private static Metrics For(float thickness, float scale, float size)
@@ -91,17 +94,18 @@ internal static class WidgetRenderer
         return new Size((int)Math.Ceiling(m.Pad * 2.6f + ContentWidth(c, m)), (int)Math.Ceiling(m.Icon + 16 * scale));
     }
 
-    public static Bitmap Render(Size size, WidgetContent c, bool barDark, float scale, float hover, bool floating)
+    public static Bitmap Render(Size size, WidgetContent c, bool barDark, float scale, float hover, bool floating, bool horizontal = true)
     {
         var bitmap = new Bitmap(Math.Max(1, size.Width), Math.Max(1, size.Height), PixelFormat.Format32bppPArgb);
         using var g = Graphics.FromImage(bitmap);
-        Draw(g, new Rectangle(Point.Empty, size), c, barDark, scale, hover, floating);
+        Draw(g, new Rectangle(Point.Empty, size), c, barDark, scale, hover, floating, horizontal);
         return bitmap;
     }
 
     /// <param name="barDark">The taskbar is dark: only matters without a background.</param>
     /// <param name="floating">Over the desktop: always with a background, so it reads on any wallpaper.</param>
-    public static void Draw(Graphics g, Rectangle bounds, WidgetContent c, bool barDark, float scale, float hover, bool floating)
+    /// <param name="horizontal">Direction of the taskbar. The widget's shape doesn't tell: with only the icon it is taller than wide.</param>
+    public static void Draw(Graphics g, Rectangle bounds, WidgetContent c, bool barDark, float scale, float hover, bool floating, bool horizontal = true)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
@@ -109,8 +113,14 @@ internal static class WidgetRenderer
         // Floating without a background would be unreadable over some wallpapers: it keeps its color then.
         var bare = c.Look.Background == WidgetBackground.None && !floating;
         var dark = bare ? barDark : IsDark(c.Look.Back);
-        var horizontal = floating || bounds.Width > bounds.Height;
         var m = For(floating ? 48 * scale : horizontal ? bounds.Height : 40 * scale, scale, c.Look.Size);
+        // A vertical taskbar sets the width (Windows 10): what doesn't fit is drawn smaller, not cut.
+        if (!floating && !horizontal)
+        {
+            var room = Math.Max(1, bounds.Width - 8 * scale);
+            var width = ContentWidth(c, m);
+            if (width > room) m = m.Times(room / width);
+        }
 
         // A nearly invisible background (alpha 1) so the whole widget takes clicks.
         using (var hit = new SolidBrush(Color.FromArgb(1, 0, 0, 0))) g.FillRectangle(hit, bounds);

@@ -103,6 +103,7 @@ internal sealed class Theme
 
     // Segoe MDL2 / Fluent glyphs (same code points in both fonts).
     public const string GlyphKeyboard = "\uE765";
+    public const string GlyphDevice = "\uE772";
     public const string GlyphMouse = "";
     public const string GlyphWidget = "\uE7F4";
     public const string GlyphTools = "";
