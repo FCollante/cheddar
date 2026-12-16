@@ -28,7 +28,7 @@ public sealed class TrayApp : ApplicationContext
     private ReleaseInfo? _availableUpdate;
     private BalloonKind _lastBalloon;
     private Icon? _currentIcon;
-    private readonly TaskbarBadges? _badges;
+    private readonly WidgetThread? _badges;
     private bool _iconHidden;
     private volatile bool _firstReadDone;
 
@@ -86,7 +86,7 @@ public sealed class TrayApp : ApplicationContext
         ApplyRefreshInterval();
 
         _deviceWindow = new DeviceChangeWindow(() => RefreshInBackground(redetect: true), () => OnUi(ShowMainWindow), OnShellChanged);
-        _badges = new TaskbarBadges();
+        _badges = new WidgetThread(OnUi);
         _badges.Clicked += button =>
         {
             if (button == MouseButtons.Left) ShowMainWindow();

@@ -117,12 +117,20 @@ internal sealed class TaskbarBadges : IDisposable
         {
             if (badge.BarBounds is not { } bar || !bar.Contains(cursor)) continue;
             var (along, across) = WidgetPlacement.Fractions(bar, bounds);
-            Moved?.Invoke(_spot with { Position = WidgetPosition.FreeOnTaskbar, X = bar.Width >= bar.Height ? along : across });
+            Move(_spot with { Position = WidgetPosition.FreeOnTaskbar, X = bar.Width >= bar.Height ? along : across });
             return;
         }
         var screen = Screen.FromPoint(cursor);
         var (x, y) = WidgetPlacement.Fractions(screen.WorkingArea, bounds);
-        Moved?.Invoke(_spot with { Position = WidgetPosition.FreeOnScreen, X = x, Y = y, Screen = screen.DeviceName });
+        Move(_spot with { Position = WidgetPosition.FreeOnScreen, X = x, Y = y, Screen = screen.DeviceName });
+    }
+
+    /// <summary>Stays there right away: the settings are saved on another thread and come back later.</summary>
+    private void Move(WidgetSpot spot)
+    {
+        _spot = spot;
+        Sync();
+        Moved?.Invoke(spot);
     }
 
     public void Dispose()

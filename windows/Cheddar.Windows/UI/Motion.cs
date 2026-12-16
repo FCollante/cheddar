@@ -22,8 +22,10 @@ internal sealed class Motion
     public static bool Fades => Mode != 2;
 
     private static readonly Stopwatch Clock = Stopwatch.StartNew();
-    private static readonly List<Motion> Active = [];
-    private static System.Windows.Forms.Timer? _timer;
+    // One of each per thread: the taskbar widget runs on its own.
+    [ThreadStatic] private static List<Motion>? _active;
+    [ThreadStatic] private static System.Windows.Forms.Timer? _timer;
+    private static List<Motion> Active => _active ??= [];
 
     private readonly Control _owner;
     private readonly Action _changed;
